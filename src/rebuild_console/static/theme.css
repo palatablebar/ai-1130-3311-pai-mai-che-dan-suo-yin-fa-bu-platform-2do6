@@ -34,3 +34,6 @@ h3 { font-size:.82rem; color:var(--soft); }
 #tail li { border-bottom:1px dotted var(--line); line-height:var(--row); }
 footer { margin-top:2rem; color:var(--soft); font-size:.78rem; overflow-wrap:anywhere; }
 @media (max-width:680px) { body { display:block; } nav { flex-direction:row; flex-wrap:wrap; padding:1rem; } nav strong { padding:0; width:100%; } .console-grid { grid-template-columns:1fr; } }
+#links { margin:0; padding-left:1.5rem; }
+#links li { border-bottom:1px dotted var(--line); line-height:var(--row); overflow-wrap:anywhere; }
+.note { color:var(--soft); font-size:.8rem; margin:.6rem 0 0; }

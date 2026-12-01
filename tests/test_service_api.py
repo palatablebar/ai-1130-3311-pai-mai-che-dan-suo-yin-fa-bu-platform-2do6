@@ -289,3 +289,39 @@ def test_file_loader_accepts_utf8_bom_from_export_tools(tmp_path):
 def test_demo_scenario_names_are_finite_and_cannot_escape_data_directory():
     with pytest.raises(DocumentError, match="找不到业务单据"):
         read_scenario("../../outside")
+
+
+def test_regular_handoff_hands_over_legacy_search_links(client, case):
+    recorded = client.post("/api/run", json=case).json()
+    handoff = recorded["result"]["handoff"]
+    links = {entry["lot"]: entry for entry in handoff["legacy_links"]}
+    assert links["B-20"]["status"] == "resolved"
+    assert links["B-20"]["target"] == "B-20"
+    assert links["B-17"]["status"] == "retired"
+    assert handoff["retired_legacy_lots"] == ["B-17"]
+    assert handoff["legacy_link_redirects"] == {"长颈瓶": "B-20", "立像": "B-21"}
+    assert all(entry["stale"] for entry in handoff["legacy_links"])
+
+
+def test_revoked_term_is_refused_by_public_search(client, case):
+    case["revoked_terms"] = ["长颈瓶"]
+    recorded = client.post("/api/run", json=case).json()
+    postings = next(
+        entry["data"]["lot_postings"]
+        for entry in recorded["stages"]
+        if entry["stage"] == "compliance_fields"
+    )
+    assert "长颈瓶" not in postings
+    assert postings["细瓶"] == ["B-20"]
+
+
+def test_retained_lot_missing_from_the_index_holds_the_signing(client, case):
+    case["live_ids"].append("B-99")
+    case["legacy_links"].append({"term": "细瓶", "lot": "B-99", "generation": "lots-g94"})
+    recorded = client.post("/api/run", json=case).json()
+    result = recorded["result"]
+    assert result["decision"] == "HOLD_INDEX_ALIAS"
+    assert result["new_generation"] is None
+    assert "RETAINED_LOT_NOT_INDEXED" in result["reasons"]
+    assert result["missing_retained_lots"] == ["B-99"]
+    assert result["handoff"]["change_set"] is None

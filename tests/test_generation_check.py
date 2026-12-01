@@ -76,3 +76,17 @@ def test_stage_never_mutates_the_request(inputs):
     assert inputs == pristine
     assert first == second
     assert first is not second
+
+
+def test_missing_retained_lot_blocks_the_generation(inputs):
+    inputs["live_ids"] = ["B-17", "B-20", "B-99"]
+    payload = execute(inputs)
+    assert value_at(payload, "index_diff.missing") == ["B-99"]
+    assert "RETAINED_LOT_NOT_INDEXED" in value_at(payload, "index_diff.violations")
+
+
+def test_missing_retained_lot_is_not_waived_by_a_loose_loss_threshold(inputs):
+    inputs["live_ids"] = ["B-17", "B-20", "B-99"]
+    inputs["max_loss"] = 1.0
+    payload = execute(inputs)
+    assert "RETAINED_LOT_NOT_INDEXED" in value_at(payload, "index_diff.violations")

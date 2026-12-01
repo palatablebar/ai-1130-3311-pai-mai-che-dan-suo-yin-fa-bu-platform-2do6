@@ -26,9 +26,11 @@
 
 披露裁剪发生在索引前，标准词及同义词共同写入单拍品去重倒排。
 
-输入字段 `saleable_lots`（rows）、`disclosure`（words）、`synonyms`（obj）。
+输入字段 `saleable_lots`（rows）、`disclosure`（words）、`synonyms`（obj）、`revoked_terms`（words）。
 
-可复算核对项 `lot_postings.长颈瓶`、`private_lot_count`。
+`revoked_terms` 是已收回披露权限的词条。收回后该词不再写入公开倒排，公开搜索不能用它命中任何拍品；同义词、标准词分别判断，收回一个不影响另一个。词条与倒排按同一规则规范化（NFKC、去首尾空白、折叠大小写）后比较。
+
+可复算核对项 `lot_postings.长颈瓶`、`private_lot_count`、`revoked_terms`。
 
 ### `generation_check`
 
@@ -38,13 +40,27 @@
 
 可复算核对项 `index_diff.added`、`index_diff.loss`。
 
+应保留拍品（`live_ids` 去掉 `tombstones`）有一枚未出现在 `public_lots` 时，记 `RETAINED_LOT_NOT_INDEXED` 违规。该违规不受 `max_loss` 全局漏检比例豁免：当前索引找不齐应保留的拍品时必须暂停签发。
+
 ### `alias_switch`
 
-汇总差异与回退标识，发布候选代际的文本指纹与停发原因。
+汇总差异与回退标识，发布候选代际的文本指纹与停发原因，并在交接单里交接旧图录发出的检索链接。
 
-输入字段 `lot_postings`（obj）、`index_diff`（obj）、`rollback_generation`（str）、`disputed_lots`（words）、`deferred_lots`（words）、`tombstones`（words）。
+输入字段 `lot_postings`（obj）、`index_diff`（obj）、`rollback_generation`（str）、`disputed_lots`（words）、`deferred_lots`（words）、`tombstones`（words）、`public_lots`（words）、`legacy_links`（rows）。
 
-可复算核对项 `decision`、`events.0.lot`、`rollback`。
+`legacy_links` 每行 `term`、`lot`，可选 `generation`（该链接签发时的索引代际）。交接时按 `lot`（旧链接当时命中的拍品）而不是按 `term` 重新检索：
+
+- `resolved`：拍品仍在本次公开索引中，`target` 给出应重定向到的拍品号。
+- `retired`：拍品已撤拍，不再找回。
+- `deferred`：拍品尚未达到入代水位，留待后续代际。
+- `missing`：拍品本应保留却不在索引里，记 `RETAINED_LOT_NOT_INDEXED` 并暂停签发。
+- `unknown`：拍品既未公开、未撤拍也未待水位，本次单据无法判断，需人工核对。
+
+原词在新版可能已指向别的拍品，此时 `term_reassigned` 为真，但链接仍按 `lot` 找回，不能按词条改道。链接的 `generation` 与当前安装代际 `rollback_generation` 不同时 `stale` 为真，表示索引更新已让旧交接结果失效，需随新代际重新交接。
+
+旧链接所指拍品在 `index_diff.missing` 中、且既未撤拍也未待水位时，视为找不齐应保留的拍品，记 `RETAINED_LOT_NOT_INDEXED` 并暂停签发；该判断不受 `max_loss` 阈值影响。停发时仍输出交接单，`change_set` 为空，便于值班员据此补齐索引。
+
+可复算核对项 `decision`、`events.0.lot`、`rollback`、`handoff.legacy_links`。
 
 ## 单据与核对
 

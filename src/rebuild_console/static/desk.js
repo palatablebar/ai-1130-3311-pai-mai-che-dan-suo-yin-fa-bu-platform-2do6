@@ -32,6 +32,7 @@ const localized = {
   ISSUE_TRAINING_SEATS:'发放培训席位', HOLD_TRAINING_SEATS:'暂缓培训席位',
   ISSUE_TIME_GRID:'已证实规则', PENDING_STREET_AUTHORITY:'待路政核实', ASK_LOCATION_OR_TIME:'待补位置或时段',
   PROTECTED_LOT_LOST:'受保护拍品缺失', ROLLBACK_NOT_READY:'回退代际未设置',
+  RETAINED_LOT_NOT_INDEXED:'应保留拍品找不齐',
   RESTRICTED_ITEM_EXPOSED:'首屏出现禁售苗', REGION_GAIN_MISSED:'地区指标未达标',
   CALIBRATION_UNRELIABLE:'校准误差超标', NO_SUPPORTED_DEVICE:'样本支持不足'
 };
@@ -77,5 +78,12 @@ bind(receipt => {
   document.querySelector('#fingerprint').textContent = row.new_generation ?? '切换指令未签发';
   replace('#blocks', row.reasons.length ? row.reasons.map(reason => cell('li',localized[reason] ?? reason)) : [cell('li','无')]);
   replace('#tail', row.events.length ? row.events.map(event => cell('li',`${event.lot} · ${event.event}`)) : [cell('li','本代无撤拍或待处理事件')]);
+  const links = row.handoff.legacy_links ?? [];
+  const missing = row.handoff.missing_legacy_lots ?? [];
+  replace('#links', links.length ? links.map(link => cell('li',
+    `${link.term} → ${link.target ?? `未找回（${link.status}）`}`
+  )) : [cell('li','本代无旧链接交接')]);
+  document.querySelector('#links-note').textContent = missing.length
+    ? `索引找不齐、暂停签发：${missing.join('、')}` : '旧链接均已交接';
   document.querySelector('#receipt').textContent = `发布回执 ${receipt.receipt_sha256.slice(0,16)}`;
 });

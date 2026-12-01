@@ -16,6 +16,7 @@ BASE_INPUT = {
     ],
     "disclosure": ["public"],
     "synonyms": {"细瓶": ["长颈瓶"], "立像": ["造像"]},
+    "revoked_terms": [],
 }
 
 
@@ -70,3 +71,35 @@ def test_stage_never_mutates_the_request(inputs):
     assert inputs == pristine
     assert first == second
     assert first is not second
+
+
+def test_revoked_term_cannot_hit_its_lot(inputs):
+    amendment = {"revoked_terms": ["长颈瓶"]}
+    inputs.update(amendment)
+    payload = execute(inputs)
+    assert "长颈瓶" not in value_at(payload, "lot_postings")
+    assert value_at(payload, "lot_postings.细瓶") == ["B-20"]
+    assert "B-20" in value_at(payload, "public_lots")
+
+
+def test_revoking_the_canonical_term_keeps_the_alias_searchable(inputs):
+    amendment = {"revoked_terms": ["细瓶"]}
+    inputs.update(amendment)
+    payload = execute(inputs)
+    assert "细瓶" not in value_at(payload, "lot_postings")
+    assert value_at(payload, "lot_postings.长颈瓶") == ["B-20"]
+
+
+def test_revocation_is_normalized_like_the_postings(inputs):
+    amendment = {"revoked_terms": ["  长颈瓶 "]}
+    inputs.update(amendment)
+    payload = execute(inputs)
+    assert "长颈瓶" not in value_at(payload, "lot_postings")
+    assert value_at(payload, "revoked_terms") == ["长颈瓶"]
+
+
+def test_blank_revoked_term_is_rejected(inputs):
+    inputs["revoked_terms"] = ["  "]
+    with pytest.raises(StageInputError) as problem:
+        inspect(inputs)
+    assert problem.value.fields[0]["field"] == "revoked_terms"

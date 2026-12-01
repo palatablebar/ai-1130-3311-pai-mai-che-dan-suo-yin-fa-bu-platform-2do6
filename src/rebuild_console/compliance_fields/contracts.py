@@ -9,6 +9,7 @@ from pydantic import (
     StrictInt,
     StrictStr,
     ValidationError,
+    field_validator,
     model_validator,
 )
 
@@ -34,6 +35,14 @@ class ComplianceFields(BaseModel):
     saleable_lots: list[SaleableLotsRow]
     disclosure: list[StrictStr]
     synonyms: dict[str, JsonValue]
+    revoked_terms: list[StrictStr]
+
+    @field_validator("revoked_terms")
+    @classmethod
+    def check_revoked_terms(cls, terms: list[StrictStr]) -> list[StrictStr]:
+        if any(not term.strip() for term in terms):
+            raise ValueError("收回披露权限的词条不能为空")
+        return terms
 
     @model_validator(mode="after")
     def check_business_contract(self) -> Self:

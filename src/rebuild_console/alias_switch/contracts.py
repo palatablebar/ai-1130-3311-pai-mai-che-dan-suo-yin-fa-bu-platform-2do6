@@ -9,11 +9,14 @@ from pydantic import (
     StrictInt,
     StrictStr,
     ValidationError,
+    field_validator,
     model_validator,
 )
 
 
 from typing_extensions import NotRequired, TypedDict
+
+from ..links import LegacyLinkInput
 
 
 POLICY = "汇总差异与回退标识，发布候选代际的文本指纹与停发原因。"
@@ -29,6 +32,15 @@ class AliasSwitch(BaseModel):
     disputed_lots: list[StrictStr]
     deferred_lots: list[StrictStr]
     tombstones: list[StrictStr]
+    public_lots: list[StrictStr]
+    legacy_links: list[LegacyLinkInput]
+
+    @field_validator("legacy_links")
+    @classmethod
+    def check_legacy_links(cls, links: list[LegacyLinkInput]) -> list[LegacyLinkInput]:
+        if any(not row["term"].strip() or not row["lot"].strip() for row in links):
+            raise ValueError("旧图录检索链接缺少词条或拍品")
+        return links
 
     @model_validator(mode="after")
     def check_business_contract(self) -> Self:

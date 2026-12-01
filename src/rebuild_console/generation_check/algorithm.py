@@ -23,6 +23,9 @@ def calculate(request: GenerationCheck) -> dict:
         violations.append("INDEX_CATALOG_DIVERGENCE")
     if set(protected_lots) - present:
         violations.append("PROTECTED_LOT_LOST")
+    # 应保留的拍品一枚都不能少：找不齐就暂停签发，不受漏检比例阈值豁免。
+    if missing:
+        violations.append("RETAINED_LOT_NOT_INDEXED")
     if loss > max_loss:
         violations.append("COVERAGE_LOSS")
     return {
@@ -38,9 +41,17 @@ def calculate(request: GenerationCheck) -> dict:
 def review(request: GenerationCheck, output: dict) -> dict:
     if not (0 <= output["index_diff"]["loss"] <= 1):
         raise ValueError("generation_check" + " 结果无法与业务输入对账")
+    expected = set(request.live_ids) - set(request.tombstones)
+    if set(output["index_diff"]["missing"]) != expected - set(request.public_lots):
+        raise ValueError("generation_check" + " 漏检拍品与业务输入不符")
+    if output["index_diff"]["missing"] and "RETAINED_LOT_NOT_INDEXED" not in (
+        output["index_diff"]["violations"]
+    ):
+        raise ValueError("generation_check" + " 找不齐应保留拍品时未标记停发")
     result = {
         "newly_listed_lots": len(output["index_diff"]["added"]),
         "coverage_loss": output["index_diff"]["loss"],
+        "missing_retained_lots": len(output["index_diff"]["missing"]),
         "failed_release_guards": len(output["index_diff"]["violations"]),
     }
     return result

@@ -22,6 +22,8 @@ BASE_INPUT = {
     "disputed_lots": [],
     "deferred_lots": [],
     "tombstones": ["B-17"],
+    "public_lots": ["B-20", "B-21"],
+    "legacy_links": [],
 }
 
 
@@ -85,3 +87,69 @@ def test_stage_never_mutates_the_request(inputs):
     assert inputs == pristine
     assert first == second
     assert first is not second
+
+
+def test_handoff_carries_legacy_links_for_the_next_generation(inputs):
+    inputs["legacy_links"] = [
+        {"term": "长颈瓶", "lot": "B-20", "generation": "lots-g93"},
+        {"term": "茶壶", "lot": "B-17", "generation": "lots-g93"},
+    ]
+    payload = execute(inputs)
+    links = value_at(payload, "handoff.legacy_links")
+    assert value_at(links[0], "status") == "resolved"
+    assert value_at(links[0], "target") == "B-20"
+    assert value_at(links[1], "status") == "retired"
+    # 旧代际签发的交接结果在索引更新后失效。
+    assert all(entry["stale"] for entry in links)
+
+
+def test_legacy_link_survives_term_reassignment(inputs):
+    inputs["legacy_links"] = [{"term": "造像", "lot": "B-20", "generation": "lots-g94"}]
+    payload = execute(inputs)
+    entry = value_at(payload, "handoff.legacy_links.0")
+    assert entry["status"] == "resolved"
+    assert entry["target"] == "B-20"
+    assert entry["term_reassigned"] is True
+    assert entry["stale"] is False
+
+
+def test_missing_retained_lot_pauses_the_signing(inputs):
+    inputs["legacy_links"] = [{"term": "长颈瓶", "lot": "B-99", "generation": "lots-g94"}]
+    inputs["index_diff"] = {"missing": ["B-99"], "added": [], "loss": 0.5, "violations": []}
+    payload = execute(inputs)
+    assert value_at(payload, "decision") == "HOLD_INDEX_ALIAS"
+    assert value_at(payload, "new_generation") == None
+    assert "RETAINED_LOT_NOT_INDEXED" in value_at(payload, "reasons")
+    assert value_at(payload, "missing_retained_lots") == ["B-99"]
+
+
+def test_a_loose_loss_threshold_cannot_sign_off_missing_retained_lots(inputs):
+    inputs["legacy_links"] = [{"term": "长颈瓶", "lot": "B-99", "generation": "lots-g94"}]
+    inputs["index_diff"] = {"missing": ["B-99"], "added": [], "loss": 0.1, "violations": []}
+    inputs["max_loss"] = 1.0
+    payload = execute(inputs)
+    assert value_at(payload, "decision") == "HOLD_INDEX_ALIAS"
+
+
+def test_revoked_term_still_lets_the_link_find_its_public_lot(inputs):
+    # “长颈瓶”被收回，但 B-20 仍可经“细瓶”公开：链接按拍品找回。
+    postings = dict(inputs["lot_postings"])
+    postings.pop("长颈瓶")
+    inputs["lot_postings"] = postings
+    inputs["legacy_links"] = [{"term": "长颈瓶", "lot": "B-20", "generation": "lots-g94"}]
+    payload = execute(inputs)
+    entry = value_at(payload, "handoff.legacy_links.0")
+    assert entry["status"] == "resolved"
+    assert entry["target"] == "B-20"
+    assert entry["term_searchable"] is False
+    assert entry["term_now_hits"] == []
+
+
+def test_revoked_term_never_resolves_to_another_lot(inputs):
+    # “造像”现在命中 B-21，旧链接指向 B-20 时不得改道到 B-21。
+    inputs["legacy_links"] = [{"term": "造像", "lot": "B-20", "generation": "lots-g94"}]
+    payload = execute(inputs)
+    entry = value_at(payload, "handoff.legacy_links.0")
+    assert entry["target"] == "B-20"
+    assert entry["term_reassigned"] is True
+    assert entry["term_now_hits"] == ["B-21"]

@@ -23,9 +23,11 @@ CASE_FIELDS = frozenset(
         "catalog_events",
         "disclosure",
         "frozen_at",
+        "legacy_links",
         "live_ids",
         "max_loss",
         "protected_lots",
+        "revoked_terms",
         "rollback_generation",
         "synonyms",
     ]

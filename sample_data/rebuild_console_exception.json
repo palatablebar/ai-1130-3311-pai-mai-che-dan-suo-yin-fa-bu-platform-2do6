@@ -67,5 +67,23 @@
     "B-17"
   ],
   "rollback_generation": "lots-g94",
-  "max_loss": 0.5
+  "max_loss": 0.5,
+  "revoked_terms": [],
+  "legacy_links": [
+    {
+      "term": "长颈瓶",
+      "lot": "B-20",
+      "generation": "lots-g93"
+    },
+    {
+      "term": "茶壶",
+      "lot": "B-17",
+      "generation": "lots-g93"
+    },
+    {
+      "term": "立像",
+      "lot": "B-21",
+      "generation": "lots-g93"
+    }
+  ]
 }

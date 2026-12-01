@@ -21,4 +21,6 @@ docker compose exec -T app pytest -q
 
 CLI 的 `--input` 支持 JSON 文件与标准输入 `-`。`--stop-at` 可以在任一阶段停算。可将完整输出保存到文件，再执行 `verify <决策单路径> --input <原单据路径>` 核对。
 
+出新版索引时，`result.handoff` 会交接旧图录发出的检索链接（`legacy_links`）：按拍品标识找回仍可公开的拍品，原词在新版改指别的拍品时也不改道；收回披露权限的词条不再命中对应拍品。旧链接以当前安装代际（`rollback_generation`）核验，索引更新后旧交接结果记为 `stale`，需随新代际重新交接。当前索引找不齐应保留的拍品时，决策为 `HOLD_INDEX_ALIAS`，`change_set` 为空。
+
 [业务规格](docs/SPEC.md)
